@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+  <title>Pixel Dash</title>
+  <style>
+    html,body{margin:0;height:100%;background:#0f172a;display:flex;flex-direction:column;align-items:center;justify-content:center;touch-action:none;font-family:sans-serif}
+    canvas{width:96vw;max-width:640px;height:55vh;background:#1e293b;border:2px solid #38bdf8;image-rendering:pixelated}
+    .controls{display:flex;gap:16px;margin-top:14px}
+    button{padding:14px 24px;font-size:16px;border:0;border-radius:10px;background:#38bdf8;color:#0f172a;font-weight:700}
+  </style>
+</head>
+<body>
+  <canvas id="game" width="320" height="180"></canvas>
+  <div class="controls">
+    <button id="jumpBtn">JUMP</button>
+    <button id="dashBtn">DASH</button>
+  </div>
+  <script>
+    const c = document.getElementById('game'), ctx = c.getContext('2d');
+    const ground = 148;
+    let p = { x: 40, y: ground - 16, w: 16, h: 16, vy: 0, dash: 0, cd: 0 };
+    let ghosts = [], obs = [], score = 0, dead = false, frame = 0;
+
+    function jump() {
+      if (dead) return reset();
+      if (p.y >= ground - p.h - 0.1) p.vy = -6.2;
+    }
+    function dash() {
+      if (dead || p.cd > 0) return;
+      p.dash = 10; p.cd = 35; p.vy = 0;
+    }
+    function reset() {
+      p = { x: 40, y: ground - 16, w: 16, h: 16, vy: 0, dash: 0, cd: 0 };
+      ghosts = []; obs = []; score = 0; dead = false; frame = 0;
+    }
+
+    document.getElementById('jumpBtn').onclick = jump;
+    document.getElementById('dashBtn').onclick = dash;
+    window.addEventListener('keydown', e => {
+      if (e.code === 'Space' || e.code === 'ArrowUp') jump();
+      if (e.code === 'ShiftLeft' || e.code === 'KeyX') dash();
+    });
+
+    function loop() {
+      frame++;
+      if (!dead) {
+        if (frame % 70 === 0) obs.push({ x: c.width, w: 12 + (frame % 10), h: 16 + (frame % 12) });
+        if (p.cd > 0) p.cd--;
+        if (p.dash > 0) {
+          p.dash--;
+          ghosts.push({ x: p.x, y: p.y, a: 0.6 });
+          p.x = Math.min(140, p.x + 5);
+        } else {
+          p.x += (40 - p.x) * 0.08;
+          p.vy += 0.32;
+          p.y += p.vy;
+          if (p.y > ground - p.h) { p.y = ground - p.h; p.vy = 0; }
+        }
+        for (let o of obs) {
+          o.x -= (p.dash > 0 ? 5.2 : 3.2);
+          const hit = p.x < o.x + o.w && p.x + p.w > o.x && p.y < ground && p.y + p.h > ground - o.h;
+          if (hit && p.dash === 0) dead = true;
+        }
+        obs = obs.filter(o => o.x + o.w > -10);
+        score++;
+      }
+
+      ctx.clearRect(0, 0, c.width, c.height);
+      ctx.fillStyle = '#334155'; ctx.fillRect(0, ground, c.width, c.height - ground);
+
+      for (let g of ghosts) {
+        ctx.fillStyle = `rgba(56,189,248,${g.a})`;
+        ctx.fillRect(g.x, g.y, p.w, p.h);
+        g.a -= 0.08;
+      }
+      ghosts = ghosts.filter(g => g.a > 0);
+
+      ctx.fillStyle = '#f8fafc'; ctx.fillRect(p.x, p.y, p.w, p.h);
+      ctx.fillStyle = '#f43f5e';
+      for (let o of obs) ctx.fillRect(o.x, ground - o.h, o.w, o.h);
+
+      ctx.fillStyle = '#e2e8f0'; ctx.font = '10px monospace';
+      ctx.fillText('SCORE ' + score, 8, 16);
+      if (dead) ctx.fillText('GAME OVER - TAP JUMP', 92, 86);
+
+      requestAnimationFrame(loop);
+    }
+    loop();
+  </script>
+</body>
+</html>
